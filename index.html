@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>구슬 대포 복불복 추첨기 - Marble Cannon Raffle</title>
+    
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;800;900&family=Pretendard:wght@400;600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- Matter.js Physics Engine CDN -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/matter-js/0.19.0/matter.min.js"></script>
+    <!-- Canvas Confetti CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Sidebar Controls -->
+        <aside class="sidebar">
+            <div class="brand">
+                <div class="brand-icon">
+                    <i class="fa-solid fa-bomb"></i>
+                </div>
+                <div>
+                    <h1>구슬 대포 복불복</h1>
+                    <p class="subtitle">마지막에 떨어지는 사람이 당첨!</p>
+                </div>
+            </div>
+
+            <!-- Input Section -->
+            <div class="card">
+                <div class="card-header">
+                    <h2><i class="fa-solid fa-users"></i> 명단 입력</h2>
+                    <span class="badge" id="nameCountBadge">0명</span>
+                </div>
+                
+                <div class="preset-buttons">
+                    <button type="button" class="btn-preset" data-count="5">5명 예시</button>
+                    <button type="button" class="btn-preset" data-count="10">10명 예시</button>
+                    <button type="button" class="btn-preset" data-count="20">20명 예시</button>
+                    <button type="button" class="btn-preset btn-clear" id="btnClearNames"><i class="fa-solid fa-trash-can"></i></button>
+                </div>
+
+                <textarea id="nameInput" placeholder="이름을 입력하세요 (줄바꿈 또는 쉼표 구분)&#10;예시:&#10;김철수&#10;이영희&#10;박민수&#10;최지훈&#10;정수빈"></textarea>
+            </div>
+
+            <!-- Options Section -->
+            <div class="card">
+                <div class="card-header">
+                    <h2><i class="fa-solid fa-sliders"></i> 경기 설정</h2>
+                </div>
+
+                <div class="setting-group">
+                    <label for="mapSelect"><i class="fa-solid fa-map"></i> 코스 맵 디자인</label>
+                    <select id="mapSelect" class="form-select">
+                        <option value="classic">클래식 핀볼 (Classic Pinball)</option>
+                        <option value="chaos">카오스 메이즈 (Chaos Maze)</option>
+                        <option value="funnel">깔때기 드롭 (Funnel Drop)</option>
+                        <option value="tower">자이언트 타워 (Giant Tower)</option>
+                    </select>
+                </div>
+
+                <div class="setting-group row-group">
+                    <label><i class="fa-solid fa-volume-high"></i> 사운드 효과</label>
+                    <label class="switch">
+                        <input type="checkbox" id="soundToggle" checked>
+                        <span class="slider round"></span>
+                    </label>
+                </div>
+            </div>
+
+            <!-- Control Action Buttons -->
+            <div class="action-buttons">
+                <button id="btnStart" class="btn-primary">
+                    <i class="fa-solid fa-play"></i> 대포 발사 & 추첨 시작!
+                </button>
+                <button id="btnReset" class="btn-secondary" disabled>
+                    <i class="fa-solid fa-rotate-left"></i> 코스 초기화
+                </button>
+            </div>
+
+            <!-- Live Stats & Fallen Order List -->
+            <div class="card live-board-card">
+                <div class="card-header">
+                    <h2><i class="fa-solid fa-list-ol"></i> 탈락 현황 (먼저 떨어진 순)</h2>
+                    <span class="rule-tip"><i class="fa-solid fa-circle-info"></i> 마지막 1명이 당첨!</span>
+                </div>
+                <div class="stats-summary">
+                    <div class="stat-box">
+                        <span class="stat-num" id="statTotal">0</span>
+                        <span class="stat-label">전체 구슬</span>
+                    </div>
+                    <div class="stat-box warning">
+                        <span class="stat-num" id="statInPlay">0</span>
+                        <span class="stat-label">경쟁 중</span>
+                    </div>
+                    <div class="stat-box success">
+                        <span class="stat-num" id="statFallen">0</span>
+                        <span class="stat-label">탈락 완료</span>
+                    </div>
+                </div>
+                <ul class="fallen-list" id="fallenList">
+                    <li class="empty-msg">대포를 발사하면 탈락자 순위가 기록됩니다.</li>
+                </ul>
+            </div>
+        </aside>
+
+        <!-- Main Game View Canvas -->
+        <main class="main-content">
+            <div class="canvas-wrapper" id="canvasWrapper">
+                <!-- Status Overlay banner during game -->
+                <div class="game-status-banner" id="gameStatusBanner">
+                    <div class="status-indicator">
+                        <span class="pulse-dot"></span>
+                        <span id="gameStatusText">대포 준비 완료! 이름 입력 후 [발사]를 누르세요.</span>
+                    </div>
+                </div>
+
+                <canvas id="gameCanvas"></canvas>
+            </div>
+        </main>
+    </div>
+
+    <!-- Winner Announcement Modal -->
+    <div class="modal-overlay" id="winnerModal">
+        <div class="modal-card">
+            <div class="trophy-wrapper">
+                <i class="fa-solid fa-trophy trophy-icon"></i>
+                <div class="glow-effect"></div>
+            </div>
+            <div class="modal-header">
+                <h3>🎉 최종 당첨자 발표 🎉</h3>
+                <p>장애물을 뚫고 가장 마지막에 버틴 행운의 당첨자는?!</p>
+            </div>
+            <div class="winner-name-display" id="winnerNameDisplay">
+                홍길동
+            </div>
+            <p class="winner-sub-info" id="winnerSubInfo">총 10명 중 마지막으로 도착하였습니다!</p>
+            <div class="modal-actions">
+                <button id="btnModalReplay" class="btn-primary">
+                    <i class="fa-solid fa-rotate-right"></i> 다시 추첨하기
+                </button>
+                <button id="btnModalClose" class="btn-secondary">
+                    <i class="fa-solid fa-xmark"></i> 닫기
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script src="audio.js"></script>
+    <script src="physics.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>
