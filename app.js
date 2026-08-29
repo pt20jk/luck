@@ -485,14 +485,16 @@ document.addEventListener('DOMContentLoaded', () => {
 
                 // Name Text Label Floating Above Marble
                 ctx.save();
-                ctx.font = 'bold 12px Pretendard, sans-serif';
+                const fontSize = Math.max(9, Math.min(12, Math.floor(m.radius * 0.95)));
+                ctx.font = `bold ${fontSize}px Pretendard, sans-serif`;
                 ctx.textAlign = 'center';
                 
                 // Text Background Pill
                 const textWidth = ctx.measureText(m.name).width;
-                ctx.fillStyle = 'rgba(0, 0, 0, 0.7)';
+                const pillH = fontSize + 6;
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.75)';
                 ctx.beginPath();
-                ctx.roundRect(pos.x - textWidth / 2 - 6, pos.y - m.radius - 22, textWidth + 12, 18, 6);
+                ctx.roundRect(pos.x - textWidth / 2 - 5, pos.y - m.radius - pillH - 4, textWidth + 10, pillH, 5);
                 ctx.fill();
                 ctx.strokeStyle = m.color;
                 ctx.lineWidth = 1;
@@ -500,7 +502,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
                 // Name Text
                 ctx.fillStyle = '#ffffff';
-                ctx.fillText(m.name, pos.x, pos.y - m.radius - 9);
+                ctx.fillText(m.name, pos.x, pos.y - m.radius - 8);
                 ctx.restore();
             });
         }

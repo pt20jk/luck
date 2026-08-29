@@ -115,36 +115,23 @@ class PhysicsWorld {
         Matter.World.add(this.world, body);
     }
 
-    // Load Obstacle Map Layouts
-    loadMap(mapType) {
-        this.clearWorld();
+    // Dynamic sizing based on canvas width to guarantee marbles never get stuck between obstacles
+    getDynamicPegRadius() {
+        return Math.max(3.5, Math.min(7, Math.floor(this.width / 110)));
+    }
 
-        const w = this.width;
-        const h = this.height;
-        const startY = 140; // Space below top cannon
-        const playableHeight = h - startY - 80;
-
-        switch (mapType) {
-            case 'chaos':
-                this.buildChaosMap(w, startY, playableHeight);
-                break;
-            case 'funnel':
-                this.buildFunnelMap(w, startY, playableHeight);
-                break;
-            case 'tower':
-                this.buildTowerMap(w, startY, playableHeight);
-                break;
-            case 'classic':
-            default:
-                this.buildClassicMap(w, startY, playableHeight);
-                break;
-        }
+    getDynamicMarbleRadius() {
+        const colGap = this.width / 10;
+        const pegR = this.getDynamicPegRadius();
+        const maxAllowedRadius = (colGap - 2 * pegR) * 0.32;
+        return Math.max(5, Math.min(13, Math.floor(maxAllowedRadius)));
     }
 
     // 1. Classic Plinko Map Layout
     buildClassicMap(w, startY, playableH) {
         const rows = 9;
         const rowHeight = playableH / (rows + 1);
+        const pegR = this.getDynamicPegRadius();
 
         for (let r = 0; r < rows; r++) {
             const y = startY + (r + 1) * rowHeight;
@@ -154,8 +141,8 @@ class PhysicsWorld {
             for (let c = 0; c < cols; c++) {
                 const x = (c + 1) * colSpacing + ((r % 2 === 0) ? 0 : colSpacing / 2);
                 
-                // Create peg circle
-                const peg = Matter.Bodies.circle(x, y, 7, {
+                // Create peg circle with dynamic pegRadius
+                const peg = Matter.Bodies.circle(x, y, pegR, {
                     isStatic: true,
                     label: 'peg',
                     restitution: 0.85,
@@ -166,8 +153,9 @@ class PhysicsWorld {
         }
 
         // Add 2 rotating pinwheel spinners in middle
-        this.createSpinner(w * 0.28, startY + playableH * 0.45, 60, 0.03);
-        this.createSpinner(w * 0.72, startY + playableH * 0.45, 60, -0.03);
+        const spinnerLength = Math.max(35, Math.floor(w * 0.12));
+        this.createSpinner(w * 0.28, startY + playableH * 0.45, spinnerLength, 0.03);
+        this.createSpinner(w * 0.72, startY + playableH * 0.45, spinnerLength, -0.03);
 
         // Add triangular wall bouncers
         this.createWallBouncers(w, startY, playableH);
@@ -175,31 +163,33 @@ class PhysicsWorld {
 
     // 2. Chaos Maze Map Layout
     buildChaosMap(w, startY, playableH) {
-        // Multi-level rotating spinners & bouncer pads
+        const spinnerLength = Math.max(40, Math.floor(w * 0.13));
+        const pegR = this.getDynamicPegRadius();
+
         const spinnerPositions = [
-            { x: w * 0.5, y: startY + playableH * 0.2, len: 100, speed: 0.04 },
-            { x: w * 0.25, y: startY + playableH * 0.5, len: 80, speed: -0.05 },
-            { x: w * 0.75, y: startY + playableH * 0.5, len: 80, speed: 0.05 },
-            { x: w * 0.5, y: startY + playableH * 0.75, len: 110, speed: -0.03 }
+            { x: w * 0.5, y: startY + playableH * 0.2, len: spinnerLength * 1.2, speed: 0.04 },
+            { x: w * 0.25, y: startY + playableH * 0.5, len: spinnerLength, speed: -0.05 },
+            { x: w * 0.75, y: startY + playableH * 0.5, len: spinnerLength, speed: 0.05 },
+            { x: w * 0.5, y: startY + playableH * 0.75, len: spinnerLength * 1.3, speed: -0.03 }
         ];
 
         spinnerPositions.forEach(p => this.createSpinner(p.x, p.y, p.len, p.speed));
 
         // Randomly scattered pegs & bouncers
         for (let i = 0; i < 25; i++) {
-            const rx = Math.random() * (w - 120) + 60;
+            const rx = Math.random() * (w - 100) + 50;
             const ry = startY + Math.random() * (playableH - 40);
 
             if (i % 6 === 0) {
                 // Spring bouncer pad
-                const bouncer = Matter.Bodies.circle(rx, ry, 16, {
+                const bouncer = Matter.Bodies.circle(rx, ry, Math.max(10, Math.floor(16 * (w / 800))), {
                     isStatic: true,
                     label: 'bouncer',
                     restitution: 1.5
                 });
                 this.addObstacle(bouncer);
             } else {
-                const peg = Matter.Bodies.circle(rx, ry, 8, {
+                const peg = Matter.Bodies.circle(rx, ry, pegR, {
                     isStatic: true,
                     label: 'peg',
                     restitution: 0.9
@@ -213,42 +203,45 @@ class PhysicsWorld {
 
     // 3. Funnel Drop Map Layout
     buildFunnelMap(w, startY, playableH) {
-        // Top Funnel Ramps
-        const rampLeft1 = Matter.Bodies.rectangle(w * 0.2, startY + 60, w * 0.45, 14, {
-            isStatic: true, angle: 0.4, label: 'wall', friction: 0.05, restitution: 0.5
+        const pegR = this.getDynamicPegRadius();
+
+        // Top Funnel Ramps with generous center gap
+        const rampLeft1 = Matter.Bodies.rectangle(w * 0.2, startY + 60, w * 0.4, 14, {
+            isStatic: true, angle: 0.38, label: 'wall', friction: 0.05, restitution: 0.5
         });
-        const rampRight1 = Matter.Bodies.rectangle(w * 0.8, startY + 60, w * 0.45, 14, {
-            isStatic: true, angle: -0.4, label: 'wall', friction: 0.05, restitution: 0.5
+        const rampRight1 = Matter.Bodies.rectangle(w * 0.8, startY + 60, w * 0.4, 14, {
+            isStatic: true, angle: -0.38, label: 'wall', friction: 0.05, restitution: 0.5
         });
 
         // Middle Funnel Ramps
-        const rampLeft2 = Matter.Bodies.rectangle(w * 0.25, startY + playableH * 0.5, w * 0.4, 14, {
-            isStatic: true, angle: -0.35, label: 'wall', friction: 0.05, restitution: 0.5
+        const rampLeft2 = Matter.Bodies.rectangle(w * 0.23, startY + playableH * 0.5, w * 0.36, 14, {
+            isStatic: true, angle: -0.33, label: 'wall', friction: 0.05, restitution: 0.5
         });
-        const rampRight2 = Matter.Bodies.rectangle(w * 0.75, startY + playableH * 0.5, w * 0.4, 14, {
-            isStatic: true, angle: 0.35, label: 'wall', friction: 0.05, restitution: 0.5
+        const rampRight2 = Matter.Bodies.rectangle(w * 0.77, startY + playableH * 0.5, w * 0.36, 14, {
+            isStatic: true, angle: 0.33, label: 'wall', friction: 0.05, restitution: 0.5
         });
 
         // Bottom Funnel Ramps
-        const rampLeft3 = Matter.Bodies.rectangle(w * 0.3, startY + playableH * 0.85, w * 0.5, 14, {
-            isStatic: true, angle: 0.3, label: 'wall', friction: 0.05, restitution: 0.5
+        const rampLeft3 = Matter.Bodies.rectangle(w * 0.28, startY + playableH * 0.85, w * 0.42, 14, {
+            isStatic: true, angle: 0.28, label: 'wall', friction: 0.05, restitution: 0.5
         });
-        const rampRight3 = Matter.Bodies.rectangle(w * 0.7, startY + playableH * 0.85, w * 0.5, 14, {
-            isStatic: true, angle: -0.3, label: 'wall', friction: 0.05, restitution: 0.5
+        const rampRight3 = Matter.Bodies.rectangle(w * 0.72, startY + playableH * 0.85, w * 0.42, 14, {
+            isStatic: true, angle: -0.28, label: 'wall', friction: 0.05, restitution: 0.5
         });
 
         [rampLeft1, rampRight1, rampLeft2, rampRight2, rampLeft3, rampRight3].forEach(r => this.addObstacle(r));
 
         // Spinners in choke points
-        this.createSpinner(w * 0.5, startY + playableH * 0.28, 70, 0.04);
-        this.createSpinner(w * 0.5, startY + playableH * 0.65, 70, -0.04);
+        const spinnerLength = Math.max(35, Math.floor(w * 0.11));
+        this.createSpinner(w * 0.5, startY + playableH * 0.28, spinnerLength, 0.04);
+        this.createSpinner(w * 0.5, startY + playableH * 0.65, spinnerLength, -0.04);
 
         // Scattered Pegs inside funnels
         for (let i = 0; i < 18; i++) {
             const peg = Matter.Bodies.circle(
                 w * 0.2 + Math.random() * (w * 0.6),
                 startY + Math.random() * playableH,
-                7,
+                pegR,
                 { isStatic: true, label: 'peg', restitution: 0.85 }
             );
             this.addObstacle(peg);
@@ -259,13 +252,14 @@ class PhysicsWorld {
     buildTowerMap(w, startY, playableH) {
         const levels = 5;
         const hStep = playableH / levels;
+        const pegR = this.getDynamicPegRadius();
 
         for (let i = 0; i < levels; i++) {
             const y = startY + (i + 0.8) * hStep;
             const isEven = i % 2 === 0;
 
-            const rampWidth = w * 0.65;
-            const rampX = isEven ? rampWidth / 2 + 20 : w - (rampWidth / 2 + 20);
+            const rampWidth = w * 0.6;
+            const rampX = isEven ? rampWidth / 2 + 15 : w - (rampWidth / 2 + 15);
             const rampAngle = isEven ? 0.2 : -0.2;
 
             const ramp = Matter.Bodies.rectangle(rampX, y, rampWidth, 14, {
@@ -279,7 +273,7 @@ class PhysicsWorld {
 
             // Bouncer pad on end of ramp
             const bouncerX = isEven ? rampX + rampWidth / 2 - 20 : rampX - rampWidth / 2 + 20;
-            const bouncer = Matter.Bodies.circle(bouncerX, y - 25, 14, {
+            const bouncer = Matter.Bodies.circle(bouncerX, y - 25, Math.max(10, Math.floor(14 * (w / 800))), {
                 isStatic: true,
                 label: 'bouncer',
                 restitution: 1.4
@@ -289,7 +283,7 @@ class PhysicsWorld {
             // Pegs above ramps
             for (let p = 0; p < 3; p++) {
                 const px = rampX - rampWidth / 3 + p * (rampWidth / 3);
-                const peg = Matter.Bodies.circle(px, y - 50, 7, {
+                const peg = Matter.Bodies.circle(px, y - 50, pegR, {
                     isStatic: true, label: 'peg', restitution: 0.8
                 });
                 this.addObstacle(peg);
@@ -312,16 +306,17 @@ class PhysicsWorld {
 
     // Create Side Wall Bounce Pads
     createWallBouncers(w, startY, playableH) {
-        const leftBouncer = Matter.Bodies.polygon(25, startY + playableH * 0.35, 3, 30, {
+        const bouncerSize = Math.max(18, Math.floor(30 * (w / 800)));
+        const leftBouncer = Matter.Bodies.polygon(20, startY + playableH * 0.35, 3, bouncerSize, {
             isStatic: true, angle: Math.PI / 6, label: 'bouncer', restitution: 1.4
         });
-        const rightBouncer = Matter.Bodies.polygon(w - 25, startY + playableH * 0.35, 3, 30, {
+        const rightBouncer = Matter.Bodies.polygon(w - 20, startY + playableH * 0.35, 3, bouncerSize, {
             isStatic: true, angle: -Math.PI / 6, label: 'bouncer', restitution: 1.4
         });
-        const leftBouncer2 = Matter.Bodies.polygon(25, startY + playableH * 0.7, 3, 30, {
+        const leftBouncer2 = Matter.Bodies.polygon(20, startY + playableH * 0.7, 3, bouncerSize, {
             isStatic: true, angle: Math.PI / 6, label: 'bouncer', restitution: 1.4
         });
-        const rightBouncer2 = Matter.Bodies.polygon(w - 25, startY + playableH * 0.7, 3, 30, {
+        const rightBouncer2 = Matter.Bodies.polygon(w - 20, startY + playableH * 0.7, 3, bouncerSize, {
             isStatic: true, angle: -Math.PI / 6, label: 'bouncer', restitution: 1.4
         });
 
@@ -331,23 +326,23 @@ class PhysicsWorld {
     // Launch Cannon Marble
     fireMarble(personData, cannonAngle, customSpeed = null, customOffset = 0) {
         const muzzleDist = 55;
-        // Perpendicular offset so simultaneous marbles spawn neatly along cannon mouth
         const perpX = Math.cos(cannonAngle) * customOffset;
         const perpY = -Math.sin(cannonAngle) * customOffset;
 
         const muzzleX = this.width / 2 + Math.sin(cannonAngle) * muzzleDist + perpX;
         const muzzleY = 60 + Math.cos(cannonAngle) * muzzleDist + perpY;
 
-        // Base Launch Speed + Slight random variance for chaotic paths
         const speed = customSpeed || (12 + Math.random() * 3);
         const vx = Math.sin(cannonAngle) * speed + (Math.random() - 0.5) * 1.5;
         const vy = Math.cos(cannonAngle) * speed + (Math.random() - 0.5) * 1.5;
 
-        const marbleRadius = 13;
+        // DYNAMIC MARBLE RADIUS: Guarantees marble is always significantly smaller than gap between pegs
+        const marbleRadius = this.getDynamicMarbleRadius();
+
         const body = Matter.Bodies.circle(muzzleX, muzzleY, marbleRadius, {
-            restitution: 0.8, // Bouncy
-            friction: 0.005,
-            frictionAir: 0.002,
+            restitution: 0.9, // Higher bouncy to prevent sticking
+            friction: 0.002,
+            frictionAir: 0.001,
             density: 0.0015,
             label: 'marble'
         });
@@ -361,7 +356,8 @@ class PhysicsWorld {
             radius: marbleRadius,
             body: body,
             trail: [],
-            hasFallen: false
+            hasFallen: false,
+            stuckFrames: 0
         };
 
         body.customData = customData;
@@ -397,9 +393,26 @@ class PhysicsWorld {
             Matter.Body.setAngle(rotator, rotator.angle + rotator.customAngularVel);
         });
 
-        // Store Marble Motion Trails
+        // Anti-Stuck Check & Motion Trails
+        const h = this.height;
         this.marbles.forEach(m => {
-            const pos = m.body.position;
+            const body = m.body;
+            const pos = body.position;
+            const speed = Math.hypot(body.velocity.x, body.velocity.y);
+
+            // Anti-jam: if marble is trapped resting on a peg above finish line, give a micro nudge pop
+            if (speed < 0.3 && pos.y < h - 70) {
+                m.stuckFrames = (m.stuckFrames || 0) + 1;
+                if (m.stuckFrames > 25) { // Stuck for > 0.4s
+                    Matter.Body.applyForce(body, pos, {
+                        x: (Math.random() - 0.5) * 0.004,
+                        y: -0.002 // Micro pop upwards/sideways off peg
+                    });
+                }
+            } else {
+                m.stuckFrames = 0;
+            }
+
             m.trail.push({ x: pos.x, y: pos.y });
             if (m.trail.length > 8) {
                 m.trail.shift();
